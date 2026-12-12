@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 import { satteri } from '@astrojs/markdown-satteri';
 import mermaid from './src/plugins/mermaid.mjs';
+import pwa from './src/plugins/pwa.mjs';
 
 // https://astro.build/config
 export default defineConfig({
@@ -22,6 +23,9 @@ export default defineConfig({
       title: 'Training with Dev',
       favicon: 'https://devan.gg/compy-guy.png',
       head: [
+        { tag: 'link', attrs: { rel: 'manifest', href: '/training/manifest.webmanifest' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/training/icons/apple-touch-icon.png' } },
+        { tag: 'meta', attrs: { name: 'theme-color', content: '#f8faf3' } },
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://devan.gg/training/homepage-screenshot.webp' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '800' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '374' } },
@@ -53,5 +57,8 @@ export default defineConfig({
         },
       ],
     }),
+    // Last, so sw.js lists the search index Starlight builds when it finishes
+    // Installable, works offline: manifest in public/, sw.js written at build
+    pwa(),
   ],
 });
