@@ -13,6 +13,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const currentPath = Astro.url.pathname;
 
 const theoryItems = [
+	{ label: 'Learning Theory', href: `${base}/theory/learning-theory/` },
 	{ label: 'Trick Training', href: `${base}/theory/trick-training/` },
 ];
 
@@ -152,12 +153,12 @@ const navItems = [
 		</a>
 		{navItems.flatMap((item, idx) =>
 			item.children ? (
-				item.children.map((child) => (
+				item.children.map((child, childIdx) => (
 					<a
 						href={child.href}
 						class:list={['drawer-link', { active: currentPath.includes(child.href) }]}
 						aria-current={currentPath.includes(child.href) ? 'page' : undefined}
-						style={`--item-index: ${idx + 1};`}
+						style={`--item-index: ${idx + 1 + childIdx};`}
 					>
 						{child.label}
 					</a>
