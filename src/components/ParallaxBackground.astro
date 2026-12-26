@@ -23,7 +23,7 @@ const iconsMap = {
 interface Props {
   /** Fade the icons out towards the bottom of the viewport */
   fade?: boolean;
-  /** Multiplier on how many icons fill the page */
+  /** Multiplier on how many icons fill the screen */
   density?: number;
   /** Multiplier on icon size */
   iconScale?: number;
@@ -58,6 +58,12 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
 )}
 
 <style>
+  /* Containing block for the icon layer, so it always matches the page height
+     (including when accordions open and close) */
+  :global(body) {
+    position: relative;
+  }
+
   .parallax-gradient-backdrop {
     pointer-events: none;
     position: fixed;
@@ -77,6 +83,7 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
     position: absolute;
     inset-inline: 0;
     top: 0;
+    bottom: 0;
     z-index: -10;
     overflow: hidden;
     min-height: 100vh;
@@ -103,6 +110,7 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
 
   :global(.parallax-icon-item) {
     position: absolute;
+    top: 0;
     display: flex;
     width: 2.25rem;
     height: 2.25rem;
@@ -133,22 +141,18 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
     pxPerCol: 180,
     minCols: 3,
     maxCols: 10,
-    /** Pixels of page height per row of icons – calibrated so the vocab page
-     *  (the tallest page) gets ~24 rows. Shorter pages get proportionally fewer. */
+    /** Pixels of height per row of icons */
     pxPerRow: 200,
     minRows: 3,
     jitter: 0.5,
     minScale: 0.4,
     maxScale: 1.2,
-    scaleBias: 2.0,
     minRotation: -60,
     maxRotation: 60,
     minOpacity: 0.15,
     maxOpacity: 0.6,
     scrollMinMultiplier: 0.05,
     scrollMaxMultiplier: 0.35,
-    scrollJitterMin: 0.8,
-    scrollJitterMax: 1.1,
   };
 
   function mulberry32(seed: number) {
@@ -166,8 +170,8 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
     return Math.max(CFG.minCols, Math.min(Math.round(CFG.maxCols * Math.sqrt(density)), raw));
   }
 
-  function computeRows(pageHeight: number, density: number): number {
-    const raw = Math.round((pageHeight * Math.sqrt(density)) / CFG.pxPerRow);
+  function computeRows(height: number, density: number): number {
+    const raw = Math.round((height * Math.sqrt(density)) / CFG.pxPerRow);
     return Math.max(CFG.minRows, raw);
   }
 
@@ -209,14 +213,6 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
     );
     if (iconKeys.length === 0) return;
 
-    // Snapshot the page height once — accordion / cue expansions won't change it
-    const lockedHeight = document.documentElement.scrollHeight;
-
-    // Icons drift up as the page scrolls, leaving an empty band at the bottom
-    // that the fade normally hides. Without the fade, fill past the page end
-    // (clipped by the container) so they scroll into that band instead.
-    const span =
-      container.dataset.fade === "false" ? 1 + CFG.scrollMaxMultiplier * CFG.scrollJitterMax : 1;
     const density = Number(container.dataset.density) || 1;
     const iconScale = Number(container.dataset.iconScale) || 1;
     // Picked once per load so resizes keep the same layout
@@ -225,19 +221,34 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
 
     let items: Array<{
       el: HTMLElement;
+      baseY: number;
       rotation: number;
       scale: number;
       speed: number;
     }> = [];
 
-    function generate(cols: number, rows: number) {
+    // Icons repeat vertically every `tileHeight` px, in a window that follows the
+    // viewport. It's taller than the viewport so they only wrap while offscreen.
+    let tileHeight = 0;
+
+    function generate(cols: number) {
+      tileHeight = Math.max(window.innerHeight * 2, window.innerHeight + 400);
+      const rows = computeRows(tileHeight, density);
       container.innerHTML = "";
       items = [];
       const rng = mulberry32(seed);
       const cellW = 100 / cols;
-      const cellH = (100 * span) / rows;
+      const cellH = tileHeight / rows;
 
       for (let row = 0; row < rows; row++) {
+        // Each row has one icon per depth layer, in shuffled columns. A layer
+        // drifts as one, so its icons stay spread out however far you scroll.
+        const layers = Array.from({ length: cols }, (_, i) => i);
+        for (let i = cols - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [layers[i], layers[j]] = [layers[j], layers[i]];
+        }
+
         for (let col = 0; col < cols; col++) {
           const key = iconKeys[Math.floor(rng() * iconKeys.length)];
           const svg = iconsData[key];
@@ -247,51 +258,46 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
           const jx = (rng() - 0.5) * cellW * CFG.jitter * 2;
           const jy = (rng() - 0.5) * cellH * CFG.jitter * 2;
 
-          const rowNorm = rows > 1 ? row / (rows - 1) : 0;
-          const sizeExp = CFG.scaleBias * (1 - rowNorm) + (1 / CFG.scaleBias) * rowNorm;
-          const t = Math.pow(rng(), sizeExp);
+          const t = (layers[col] + rng()) / cols;
           const scale = (CFG.minScale + t * (CFG.maxScale - CFG.minScale)) * iconScale;
           const rotation = CFG.minRotation + rng() * (CFG.maxRotation - CFG.minRotation);
 
           const scaleNorm = (scale / iconScale - CFG.minScale) / (CFG.maxScale - CFG.minScale);
           const opacity = CFG.minOpacity + scaleNorm * (CFG.maxOpacity - CFG.minOpacity);
-          const baseSpeed =
-            CFG.scrollMinMultiplier + scaleNorm * (CFG.scrollMaxMultiplier - CFG.scrollMinMultiplier);
-          const jitter = CFG.scrollJitterMin + rng() * (CFG.scrollJitterMax - CFG.scrollJitterMin);
-          const speed = baseSpeed * jitter;
+          const depth = (layers[col] + 0.5) / cols;
+          const speed =
+            CFG.scrollMinMultiplier + depth * (CFG.scrollMaxMultiplier - CFG.scrollMinMultiplier);
 
           const el = document.createElement("div");
           el.className = "parallax-icon-item";
           el.style.left = `${(baseX + jx).toFixed(3)}%`;
-          el.style.top = `${(baseY + jy).toFixed(3)}%`;
           el.style.opacity = opacity.toFixed(3);
           el.style.color = color;
-          el.style.transform = `rotate(${rotation.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
           el.innerHTML = svg;
 
           container.appendChild(el);
-          items.push({ el, rotation, scale, speed });
+          items.push({ el, baseY: baseY + jy, rotation, scale, speed });
         }
       }
     }
 
     let currentCols = computeCols(window.innerWidth, density);
-    const lockedRows = computeRows(lockedHeight * span, density);
-
-    // Set container height once — never update it after init
-    container.style.height = `${lockedHeight}px`;
-    generate(currentCols, lockedRows);
+    generate(currentCols);
 
     let raf = 0;
     let currentY = window.scrollY;
     let targetY = currentY;
     const EASE = 0.12;
 
+    // `y` is the eased scroll position driving the drift; the wrap window uses
+    // the real one so the viewport stays covered during fast scrolls and jumps
     const render = (y: number) => {
+      const windowTop = window.scrollY - (tileHeight - window.innerHeight) / 2;
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
         if (!item.el) continue;
-        const offsetY = -(y * item.speed);
+        const fromTop = item.baseY - y * item.speed - windowTop;
+        const offsetY = windowTop + (((fromTop % tileHeight) + tileHeight) % tileHeight);
         item.el.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0) rotate(${item.rotation.toFixed(2)}deg) scale(${item.scale.toFixed(3)})`;
       }
     };
@@ -315,12 +321,13 @@ const { fade = true, density = 1, iconScale = 1, randomize = false } = Astro.pro
     };
 
     const onResize = () => {
-      // Only recalculate columns on viewport width change — rows stay locked
+      // Skip small height changes (e.g. mobile browser bars) the tile still covers
       const newCols = computeCols(window.innerWidth, density);
-      if (newCols !== currentCols) {
+      if (newCols !== currentCols || window.innerHeight + 200 > tileHeight) {
         currentCols = newCols;
-        generate(currentCols, lockedRows);
+        generate(currentCols);
       }
+      render(currentY);
     };
 
     render(currentY);
