@@ -8,8 +8,7 @@ import pwa from './src/plugins/pwa.mjs';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://devan.gg',
-  base: '/training',
+  site: 'https://devtrainsdogs.com',
   // Diagrams are pre-rendered to src/generated/mermaid, re-rendering any that are
   // stale as pages build; see src/plugins/mermaid.mjs
   markdown: {
@@ -23,13 +22,13 @@ export default defineConfig({
       title: 'Training with Dev',
       favicon: 'https://devan.gg/compy-guy.png',
       head: [
-        { tag: 'link', attrs: { rel: 'manifest', href: '/training/manifest.webmanifest' } },
-        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/training/icons/apple-touch-icon.png' } },
+        { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' } },
         { tag: 'meta', attrs: { name: 'theme-color', content: '#f8faf3' } },
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://devan.gg/training/homepage-screenshot.webp' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://devtrainsdogs.com/homepage-screenshot.webp' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '800' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '374' } },
-        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://devan.gg/training/homepage-screenshot.webp' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://devtrainsdogs.com/homepage-screenshot.webp' } },
       ],
       lastUpdated: true,
       components: {
